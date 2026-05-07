@@ -1,0 +1,1322 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: AI Trading System V5 API
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: portfolio
+    description: Portfolio management
+  - name: trades
+    description: Trade management
+  - name: markets
+    description: Market data
+  - name: risk
+    description: Risk management
+  - name: analytics
+    description: Analytics and reporting
+  - name: alerts
+    description: Alerts configuration
+  - name: settings
+    description: System settings
+  - name: simulation
+    description: Paper trading simulation engine
+
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  # Portfolio
+  /portfolio/summary:
+    get:
+      operationId: getPortfolioSummary
+      tags: [portfolio]
+      summary: Get portfolio summary with totals and P&L
+      responses:
+        "200":
+          description: Portfolio summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortfolioSummary"
+
+  /portfolio/positions:
+    get:
+      operationId: listPositions
+      tags: [portfolio]
+      summary: List all open positions
+      parameters:
+        - in: query
+          name: market
+          schema:
+            type: string
+        - in: query
+          name: status
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of positions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Position"
+
+  /portfolio/performance:
+    get:
+      operationId: getPortfolioPerformance
+      tags: [portfolio]
+      summary: Get time-series performance data
+      parameters:
+        - in: query
+          name: period
+          schema:
+            type: string
+            enum: [1d, 7d, 30d, 90d, 1y, all]
+            default: 30d
+      responses:
+        "200":
+          description: Performance data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PerformancePoint"
+
+  # Trades
+  /trades:
+    get:
+      operationId: listTrades
+      tags: [trades]
+      summary: List trade history
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [open, closed, pending, cancelled]
+        - in: query
+          name: market
+          schema:
+            type: string
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 50
+        - in: query
+          name: offset
+          schema:
+            type: integer
+            default: 0
+      responses:
+        "200":
+          description: Trade list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Trade"
+
+    post:
+      operationId: createTrade
+      tags: [trades]
+      summary: Place a new trade
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTradeBody"
+      responses:
+        "201":
+          description: Trade created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Trade"
+
+  /trades/{id}:
+    get:
+      operationId: getTrade
+      tags: [trades]
+      summary: Get trade by ID
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Trade
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Trade"
+
+    patch:
+      operationId: updateTrade
+      tags: [trades]
+      summary: Update trade (stop-loss, take-profit)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTradeBody"
+      responses:
+        "200":
+          description: Updated trade
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Trade"
+
+    delete:
+      operationId: closeTrade
+      tags: [trades]
+      summary: Close or cancel a trade
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Trade closed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Trade"
+
+  /trades/stats:
+    get:
+      operationId: getTradeStats
+      tags: [trades]
+      summary: Get trading statistics (win rate, avg ROI, total trades)
+      responses:
+        "200":
+          description: Trade stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TradeStats"
+
+  # Markets
+  /markets:
+    get:
+      operationId: listMarkets
+      tags: [markets]
+      summary: List supported markets with status
+      responses:
+        "200":
+          description: Market list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Market"
+
+  /markets/{symbol}/quote:
+    get:
+      operationId: getMarketQuote
+      tags: [markets]
+      summary: Get real-time quote for a symbol
+      parameters:
+        - in: path
+          name: symbol
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Quote
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarketQuote"
+
+  /markets/watchlist:
+    get:
+      operationId: getWatchlist
+      tags: [markets]
+      summary: Get user watchlist with live quotes
+      responses:
+        "200":
+          description: Watchlist
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WatchlistItem"
+
+    post:
+      operationId: addToWatchlist
+      tags: [markets]
+      summary: Add symbol to watchlist
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddToWatchlistBody"
+      responses:
+        "201":
+          description: Added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WatchlistItem"
+
+  /markets/watchlist/{symbol}:
+    delete:
+      operationId: removeFromWatchlist
+      tags: [markets]
+      summary: Remove symbol from watchlist
+      parameters:
+        - in: path
+          name: symbol
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Removed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                required: [success]
+
+  /markets/signals:
+    get:
+      operationId: getAiSignals
+      tags: [markets]
+      summary: Get latest AI trading signals
+      parameters:
+        - in: query
+          name: market
+          schema:
+            type: string
+        - in: query
+          name: minScore
+          schema:
+            type: number
+            default: 70
+      responses:
+        "200":
+          description: AI signals
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AiSignal"
+
+  # Risk Management
+  /risk/settings:
+    get:
+      operationId: getRiskSettings
+      tags: [risk]
+      summary: Get current risk settings
+      responses:
+        "200":
+          description: Risk settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RiskSettings"
+
+    put:
+      operationId: updateRiskSettings
+      tags: [risk]
+      summary: Update risk settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateRiskSettingsBody"
+      responses:
+        "200":
+          description: Updated settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RiskSettings"
+
+  /risk/metrics:
+    get:
+      operationId: getRiskMetrics
+      tags: [risk]
+      summary: Get real-time risk metrics (drawdown, exposure, VaR)
+      responses:
+        "200":
+          description: Risk metrics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RiskMetrics"
+
+  # Analytics
+  /analytics/dashboard:
+    get:
+      operationId: getAnalyticsDashboard
+      tags: [analytics]
+      summary: Get dashboard overview stats
+      responses:
+        "200":
+          description: Dashboard analytics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalyticsDashboard"
+
+  /analytics/by-market:
+    get:
+      operationId: getAnalyticsByMarket
+      tags: [analytics]
+      summary: Get performance breakdown by market
+      responses:
+        "200":
+          description: By-market analytics
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MarketAnalytics"
+
+  /analytics/ai-agents:
+    get:
+      operationId: getAiAgentPerformance
+      tags: [analytics]
+      summary: Get performance metrics per AI agent
+      responses:
+        "200":
+          description: AI agent analytics
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AiAgentStats"
+
+  # Alerts
+  /alerts:
+    get:
+      operationId: listAlerts
+      tags: [alerts]
+      summary: List all alerts
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [active, triggered, dismissed]
+      responses:
+        "200":
+          description: Alert list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Alert"
+
+    post:
+      operationId: createAlert
+      tags: [alerts]
+      summary: Create a new alert
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAlertBody"
+      responses:
+        "201":
+          description: Alert created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Alert"
+
+  /alerts/{id}:
+    delete:
+      operationId: deleteAlert
+      tags: [alerts]
+      summary: Delete alert
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                required: [success]
+
+  # Settings
+  /settings:
+    get:
+      operationId: getSettings
+      tags: [settings]
+      summary: Get system settings
+      responses:
+        "200":
+          description: Settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SystemSettings"
+
+    put:
+      operationId: updateSettings
+      tags: [settings]
+      summary: Update system settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSystemSettingsBody"
+      responses:
+        "200":
+          description: Updated settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SystemSettings"
+
+  /settings/kill-switch:
+    post:
+      operationId: triggerKillSwitch
+      tags: [settings]
+      summary: Emergency kill switch — stop all trading immediately
+      responses:
+        "200":
+          description: Kill switch triggered
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                required: [success, message]
+
+  # Simulation
+  /simulation/status:
+    get:
+      operationId: getSimulationStatus
+      tags: [simulation]
+      summary: Get paper trading simulation status and recent events
+      responses:
+        "200":
+          description: Simulation status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SimulationStatus"
+
+  /simulation/start:
+    post:
+      operationId: startSimulation
+      tags: [simulation]
+      summary: Start the paper trading simulation
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StartSimulationBody"
+      responses:
+        "200":
+          description: Simulation started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SimulationStatus"
+
+  /simulation/stop:
+    post:
+      operationId: stopSimulation
+      tags: [simulation]
+      summary: Stop the paper trading simulation
+      responses:
+        "200":
+          description: Simulation stopped
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SimulationStatus"
+
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required: [status]
+
+    PortfolioSummary:
+      type: object
+      properties:
+        totalValue:
+          type: number
+        totalPnl:
+          type: number
+        totalPnlPct:
+          type: number
+        dailyPnl:
+          type: number
+        dailyPnlPct:
+          type: number
+        openPositions:
+          type: integer
+        totalTrades:
+          type: integer
+        winRate:
+          type: number
+        mode:
+          type: string
+          enum: [safe, balanced, aggressive, compound]
+        marketRegime:
+          type: string
+          enum: [bull, bear, sideways]
+        opportunityIndex:
+          type: integer
+          minimum: 1
+          maximum: 100
+        fearGreedIndex:
+          type: integer
+          minimum: 0
+          maximum: 100
+      required:
+        - totalValue
+        - totalPnl
+        - totalPnlPct
+        - dailyPnl
+        - dailyPnlPct
+        - openPositions
+        - totalTrades
+        - winRate
+        - mode
+        - marketRegime
+        - opportunityIndex
+        - fearGreedIndex
+
+    Position:
+      type: object
+      properties:
+        id:
+          type: integer
+        symbol:
+          type: string
+        market:
+          type: string
+        side:
+          type: string
+          enum: [long, short]
+        quantity:
+          type: number
+        entryPrice:
+          type: number
+        currentPrice:
+          type: number
+        pnl:
+          type: number
+        pnlPct:
+          type: number
+        stopLoss:
+          type: number
+          nullable: true
+        takeProfit:
+          type: number
+          nullable: true
+        openedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - symbol
+        - market
+        - side
+        - quantity
+        - entryPrice
+        - currentPrice
+        - pnl
+        - pnlPct
+        - openedAt
+
+    PerformancePoint:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        portfolioValue:
+          type: number
+        pnl:
+          type: number
+        pnlPct:
+          type: number
+      required: [date, portfolioValue, pnl, pnlPct]
+
+    Trade:
+      type: object
+      properties:
+        id:
+          type: integer
+        symbol:
+          type: string
+        market:
+          type: string
+        side:
+          type: string
+          enum: [long, short]
+        type:
+          type: string
+          enum: [market, limit, stop, oco]
+        quantity:
+          type: number
+        entryPrice:
+          type: number
+        exitPrice:
+          type: number
+          nullable: true
+        pnl:
+          type: number
+          nullable: true
+        pnlPct:
+          type: number
+          nullable: true
+        stopLoss:
+          type: number
+          nullable: true
+        takeProfit:
+          type: number
+          nullable: true
+        status:
+          type: string
+          enum: [open, closed, pending, cancelled]
+        tradeScore:
+          type: number
+          nullable: true
+        aiConfidence:
+          type: number
+          nullable: true
+        openedAt:
+          type: string
+          format: date-time
+        closedAt:
+          type: string
+          format: date-time
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+      required:
+        - id
+        - symbol
+        - market
+        - side
+        - type
+        - quantity
+        - entryPrice
+        - status
+        - openedAt
+
+    CreateTradeBody:
+      type: object
+      properties:
+        symbol:
+          type: string
+        market:
+          type: string
+        side:
+          type: string
+          enum: [long, short]
+        type:
+          type: string
+          enum: [market, limit, stop, oco]
+        quantity:
+          type: number
+        limitPrice:
+          type: number
+          nullable: true
+        stopLoss:
+          type: number
+          nullable: true
+        takeProfit:
+          type: number
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+      required: [symbol, market, side, type, quantity]
+
+    UpdateTradeBody:
+      type: object
+      properties:
+        stopLoss:
+          type: number
+          nullable: true
+        takeProfit:
+          type: number
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+
+    TradeStats:
+      type: object
+      properties:
+        totalTrades:
+          type: integer
+        openTrades:
+          type: integer
+        winRate:
+          type: number
+        avgPnlPct:
+          type: number
+        totalPnl:
+          type: number
+        bestTrade:
+          type: number
+        worstTrade:
+          type: number
+        avgHoldTime:
+          type: number
+        sharpeRatio:
+          type: number
+        maxDrawdown:
+          type: number
+      required:
+        - totalTrades
+        - openTrades
+        - winRate
+        - avgPnlPct
+        - totalPnl
+        - bestTrade
+        - worstTrade
+        - avgHoldTime
+        - sharpeRatio
+        - maxDrawdown
+
+    Market:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        region:
+          type: string
+        code:
+          type: string
+        currency:
+          type: string
+        timezone:
+          type: string
+        isOpen:
+          type: boolean
+        status:
+          type: string
+          enum: [active, inactive, maintenance]
+      required: [id, name, region, code, currency, timezone, isOpen, status]
+
+    MarketQuote:
+      type: object
+      properties:
+        symbol:
+          type: string
+        price:
+          type: number
+        change:
+          type: number
+        changePct:
+          type: number
+        volume:
+          type: number
+        high:
+          type: number
+        low:
+          type: number
+        open:
+          type: number
+        previousClose:
+          type: number
+        timestamp:
+          type: string
+          format: date-time
+      required:
+        - symbol
+        - price
+        - change
+        - changePct
+        - volume
+        - high
+        - low
+        - open
+        - previousClose
+        - timestamp
+
+    WatchlistItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        symbol:
+          type: string
+        market:
+          type: string
+        name:
+          type: string
+        price:
+          type: number
+        change:
+          type: number
+        changePct:
+          type: number
+        addedAt:
+          type: string
+          format: date-time
+      required: [id, symbol, market, name, price, change, changePct, addedAt]
+
+    AddToWatchlistBody:
+      type: object
+      properties:
+        symbol:
+          type: string
+        market:
+          type: string
+        name:
+          type: string
+      required: [symbol, market, name]
+
+    AiSignal:
+      type: object
+      properties:
+        id:
+          type: integer
+        symbol:
+          type: string
+        market:
+          type: string
+        direction:
+          type: string
+          enum: [long, short, neutral]
+        tradeScore:
+          type: number
+        confidence:
+          type: number
+        fundamentalScore:
+          type: number
+        technicalScore:
+          type: number
+        sentimentScore:
+          type: number
+        riskScore:
+          type: number
+        summary:
+          type: string
+        generatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - symbol
+        - market
+        - direction
+        - tradeScore
+        - confidence
+        - fundamentalScore
+        - technicalScore
+        - sentimentScore
+        - riskScore
+        - summary
+        - generatedAt
+
+    RiskSettings:
+      type: object
+      properties:
+        id:
+          type: integer
+        mode:
+          type: string
+          enum: [safe, balanced, aggressive, compound]
+        maxPositionSizePct:
+          type: number
+        dailyDrawdownLimit:
+          type: number
+        maxOpenPositions:
+          type: integer
+        trailingStopEnabled:
+          type: boolean
+        autoHedgingEnabled:
+          type: boolean
+        killSwitchActive:
+          type: boolean
+        sandboxMode:
+          type: boolean
+        confidenceThreshold:
+          type: number
+      required:
+        - id
+        - mode
+        - maxPositionSizePct
+        - dailyDrawdownLimit
+        - maxOpenPositions
+        - trailingStopEnabled
+        - autoHedgingEnabled
+        - killSwitchActive
+        - sandboxMode
+        - confidenceThreshold
+
+    UpdateRiskSettingsBody:
+      type: object
+      properties:
+        mode:
+          type: string
+          enum: [safe, balanced, aggressive, compound]
+        maxPositionSizePct:
+          type: number
+        dailyDrawdownLimit:
+          type: number
+        maxOpenPositions:
+          type: integer
+        trailingStopEnabled:
+          type: boolean
+        autoHedgingEnabled:
+          type: boolean
+        sandboxMode:
+          type: boolean
+        confidenceThreshold:
+          type: number
+
+    RiskMetrics:
+      type: object
+      properties:
+        currentDrawdown:
+          type: number
+        dailyDrawdown:
+          type: number
+        drawdownLimit:
+          type: number
+        totalExposure:
+          type: number
+        marketExposure:
+          type: array
+          items:
+            type: object
+            properties:
+              market:
+                type: string
+              exposure:
+                type: number
+              pct:
+                type: number
+            required: [market, exposure, pct]
+        volatilityShield:
+          type: boolean
+        hedgeStatus:
+          type: string
+          enum: [none, partial, full]
+      required:
+        - currentDrawdown
+        - dailyDrawdown
+        - drawdownLimit
+        - totalExposure
+        - marketExposure
+        - volatilityShield
+        - hedgeStatus
+
+    AnalyticsDashboard:
+      type: object
+      properties:
+        totalReturnPct:
+          type: number
+        monthlyReturnPct:
+          type: number
+        weeklyReturnPct:
+          type: number
+        sharpeRatio:
+          type: number
+        maxDrawdown:
+          type: number
+        winRate:
+          type: number
+        profitFactor:
+          type: number
+        totalTradesThisMonth:
+          type: integer
+        aiAccuracy:
+          type: number
+        avgConfidence:
+          type: number
+        aiAccuracySampleSize:
+          type: integer
+          description: "Number of closed auto-executed trades used to compute aiAccuracy. Display N/A when below 5."
+      required:
+        - totalReturnPct
+        - monthlyReturnPct
+        - weeklyReturnPct
+        - sharpeRatio
+        - maxDrawdown
+        - winRate
+        - profitFactor
+        - totalTradesThisMonth
+        - aiAccuracy
+        - avgConfidence
+        - aiAccuracySampleSize
+
+    MarketAnalytics:
+      type: object
+      properties:
+        market:
+          type: string
+        region:
+          type: string
+        totalTrades:
+          type: integer
+        winRate:
+          type: number
+        totalPnl:
+          type: number
+        avgPnlPct:
+          type: number
+        allocation:
+          type: number
+      required: [market, region, totalTrades, winRate, totalPnl, avgPnlPct, allocation]
+
+    AiAgentStats:
+      type: object
+      properties:
+        agent:
+          type: string
+          enum: [fundamental, technical, sentiment, risk]
+        accuracy:
+          type: number
+        signalsGenerated:
+          type: integer
+        avgConfidence:
+          type: number
+        contribution:
+          type: number
+      required: [agent, accuracy, signalsGenerated, avgConfidence, contribution]
+
+    Alert:
+      type: object
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+          enum: [price, pnl, drawdown, signal, system]
+        symbol:
+          type: string
+          nullable: true
+        condition:
+          type: string
+        threshold:
+          type: number
+        channel:
+          type: string
+          enum: [email, telegram, whatsapp, in_app]
+        status:
+          type: string
+          enum: [active, triggered, dismissed]
+        createdAt:
+          type: string
+          format: date-time
+        triggeredAt:
+          type: string
+          format: date-time
+          nullable: true
+      required: [id, type, condition, threshold, channel, status, createdAt]
+
+    CreateAlertBody:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [price, pnl, drawdown, signal, system]
+        symbol:
+          type: string
+          nullable: true
+        condition:
+          type: string
+        threshold:
+          type: number
+        channel:
+          type: string
+          enum: [email, telegram, whatsapp, in_app]
+      required: [type, condition, threshold, channel]
+
+    SystemSettings:
+      type: object
+      properties:
+        id:
+          type: integer
+        executionMode:
+          type: string
+          enum: [live, paper]
+        tradingEnabled:
+          type: boolean
+        brokerPrimary:
+          type: string
+        brokerFallback:
+          type: string
+          nullable: true
+        enabledMarkets:
+          type: array
+          items:
+            type: string
+        retrainingEnabled:
+          type: boolean
+        timezone:
+          type: string
+        currency:
+          type: string
+        baseCapital:
+          type: integer
+          description: "Paper trading starting capital in USD. Default 50000. All P&L, drawdown, and return calculations are relative to this value."
+      required:
+        - id
+        - executionMode
+        - tradingEnabled
+        - brokerPrimary
+        - enabledMarkets
+        - retrainingEnabled
+        - timezone
+        - currency
+        - baseCapital
+
+    UpdateSystemSettingsBody:
+      type: object
+      properties:
+        executionMode:
+          type: string
+          enum: [live, paper]
+        tradingEnabled:
+          type: boolean
+        brokerPrimary:
+          type: string
+        brokerFallback:
+          type: string
+          nullable: true
+        enabledMarkets:
+          type: array
+          items:
+            type: string
+        retrainingEnabled:
+          type: boolean
+        timezone:
+          type: string
+        currency:
+          type: string
+        baseCapital:
+          type: integer
+          description: "Paper trading starting capital in USD."
+
+    SimulationEvent:
+      type: object
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum: [signal_generated, trade_opened, trade_closed, price_update, stop_loss_hit, take_profit_hit, drawdown_warning]
+        message:
+          type: string
+        symbol:
+          type: string
+          nullable: true
+        market:
+          type: string
+          nullable: true
+        pnl:
+          type: number
+          nullable: true
+        timestamp:
+          type: string
+          format: date-time
+      required: [id, type, message, timestamp]
+
+    SimulationStatus:
+      type: object
+      properties:
+        running:
+          type: boolean
+        speed:
+          type: string
+          enum: [slow, normal, fast]
+        tickCount:
+          type: integer
+        tradesGenerated:
+          type: integer
+        signalsGenerated:
+          type: integer
+        paperBalance:
+          type: number
+        startedAt:
+          type: string
+          format: date-time
+          nullable: true
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/SimulationEvent"
+      required: [running, speed, tickCount, tradesGenerated, signalsGenerated, paperBalance, events]
+
+    StartSimulationBody:
+      type: object
+      properties:
+        speed:
+          type: string
+          enum: [slow, normal, fast]

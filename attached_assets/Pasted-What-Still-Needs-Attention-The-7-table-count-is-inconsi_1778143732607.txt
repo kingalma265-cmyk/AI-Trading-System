@@ -1,0 +1,15 @@
+What Still Needs Attention
+The 7-table count is inconsistent. The spec says 7 tables but lists: trades, positions, markets, watchlist, ai_signals, risk_settings, system_settings — that is 7, but alerts is referenced throughout the Alerts page and API routes. That's an 8th table with no schema definition. Add it.
+Alert delivery is described as future work but the UI is fully built. Either define the webhook/delivery architecture now, or explicitly mark Email/Telegram/WhatsApp as "UI only, delivery not implemented in V5." Leaving it ambiguous causes confusion during QA.
+The Market Allocation Pie Chart is computed client-side — this is noted in the spec but is a risk. If open positions span multiple currencies (KES, ZAR, CNY, HKD, JPY, USD), you cannot add them without forex conversion. The spec needs to state whether all values are converted to USD for display, and at what rate.
+AI Accuracy metric has a scope problem. It only counts auto-executed trades, which means for the first hour of running the system it will show 0% or NaN. Define the fallback display value and minimum sample size before the metric is shown.
+The $50,000 base capital is hardcoded as a constant. If this ever becomes multi-user, every user starts at $50,000 and their P&L calculations break. Even for V5, this should live in system_settings, not as a code constant.
+SSE stream and React Query polling are both running simultaneously. The spec describes the SSE stream pushing data every 3 seconds AND React Query polling on a schedule. These will conflict and cause double-renders. You should pick one pattern — either SSE-driven cache invalidation or polling, not both.
+No defined behavior when kill switch is active and a stop-loss triggers. The kill switch blocks new entries, but what about the simulation engine closing positions via stop-loss? The spec should clarify: kill switch halts new entries only, not position monitoring.
+
+Small Gaps
+
+broker_primary and broker_fallback are stored in system_settings but there is no broker credential storage defined — where do API keys live for when live mode is eventually enabled?
+The Opportunity Index formula is still not defined — it's described as "derived from recent signal quality and diversity" which is too vague to implement consistently
+No defined behavior for when max_open_positions is hit but a stop-loss frees a slot — does the next signal immediately fill it or wait for the next signal tick?
+TSE (Tokyo Stock Exchange) is in the markets table but has no instruments in the simulation engine's asset universe
